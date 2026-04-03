@@ -20,6 +20,16 @@ pub enum HookEvent {
     PreToolUse,
     PostToolUse,
     PostToolUseFailure,
+    Stop,
+    UserPromptSubmit,
+    SessionStart,
+    SessionEnd,
+    Notification,
+    SubagentStart,
+    SubagentStop,
+    PermissionRequest,
+    PreCompact,
+    ConfigChange,
 }
 
 impl HookEvent {
@@ -29,7 +39,30 @@ impl HookEvent {
             Self::PreToolUse => "PreToolUse",
             Self::PostToolUse => "PostToolUse",
             Self::PostToolUseFailure => "PostToolUseFailure",
+            Self::Stop => "Stop",
+            Self::UserPromptSubmit => "UserPromptSubmit",
+            Self::SessionStart => "SessionStart",
+            Self::SessionEnd => "SessionEnd",
+            Self::Notification => "Notification",
+            Self::SubagentStart => "SubagentStart",
+            Self::SubagentStop => "SubagentStop",
+            Self::PermissionRequest => "PermissionRequest",
+            Self::PreCompact => "PreCompact",
+            Self::ConfigChange => "ConfigChange",
         }
+    }
+
+    #[must_use]
+    pub fn can_block(self) -> bool {
+        matches!(
+            self,
+            Self::PreToolUse
+                | Self::PermissionRequest
+                | Self::UserPromptSubmit
+                | Self::Stop
+                | Self::SubagentStop
+                | Self::ConfigChange
+        )
     }
 }
 
@@ -304,6 +337,288 @@ impl HookRunner {
             abort_signal,
             None,
         )
+    }
+
+    // ── Stop hook ──────────────────────────────────────────────
+    #[must_use]
+    pub fn run_stop(&self) -> HookRunResult {
+        self.run_stop_with_context(None, None)
+    }
+
+    #[must_use]
+    pub fn run_stop_with_context(
+        &self,
+        abort_signal: Option<&HookAbortSignal>,
+        reporter: Option<&mut dyn HookProgressReporter>,
+    ) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::Stop,
+            self.config.stop(),
+            &json!({"hook_event_name": "Stop"}).to_string(),
+            abort_signal,
+            reporter,
+        )
+    }
+
+    // ── UserPromptSubmit hook ──────────────────────────────────
+    #[must_use]
+    pub fn run_user_prompt_submit(&self, prompt: &str) -> HookRunResult {
+        self.run_user_prompt_submit_with_context(prompt, None, None)
+    }
+
+    #[must_use]
+    pub fn run_user_prompt_submit_with_context(
+        &self,
+        prompt: &str,
+        abort_signal: Option<&HookAbortSignal>,
+        reporter: Option<&mut dyn HookProgressReporter>,
+    ) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::UserPromptSubmit,
+            self.config.user_prompt_submit(),
+            &json!({"hook_event_name": "UserPromptSubmit", "prompt": prompt}).to_string(),
+            abort_signal,
+            reporter,
+        )
+    }
+
+    // ── SessionStart hook ──────────────────────────────────────
+    #[must_use]
+    pub fn run_session_start(&self, source: &str) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::SessionStart,
+            self.config.session_start(),
+            &json!({"hook_event_name": "SessionStart", "source": source}).to_string(),
+            None,
+            None,
+        )
+    }
+
+    // ── SessionEnd hook ────────────────────────────────────────
+    #[must_use]
+    pub fn run_session_end(&self, reason: &str) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::SessionEnd,
+            self.config.session_end(),
+            &json!({"hook_event_name": "SessionEnd", "reason": reason}).to_string(),
+            None,
+            None,
+        )
+    }
+
+    // ── Notification hook ──────────────────────────────────────
+    #[must_use]
+    pub fn run_notification(&self, message: &str, notification_type: &str) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::Notification,
+            self.config.notification(),
+            &json!({"hook_event_name": "Notification", "message": message, "notification_type": notification_type}).to_string(),
+            None,
+            None,
+        )
+    }
+
+    // ── SubagentStart hook ─────────────────────────────────────
+    #[must_use]
+    pub fn run_subagent_start(&self, agent_name: &str) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::SubagentStart,
+            self.config.subagent_start(),
+            &json!({"hook_event_name": "SubagentStart", "agent_name": agent_name}).to_string(),
+            None,
+            None,
+        )
+    }
+
+    // ── SubagentStop hook ──────────────────────────────────────
+    #[must_use]
+    pub fn run_subagent_stop(&self, agent_name: &str) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::SubagentStop,
+            self.config.subagent_stop(),
+            &json!({"hook_event_name": "SubagentStop", "agent_name": agent_name}).to_string(),
+            None,
+            None,
+        )
+    }
+
+    // ── PermissionRequest hook ─────────────────────────────────
+    #[must_use]
+    pub fn run_permission_request(&self, tool_name: &str, tool_input: &str) -> HookRunResult {
+        Self::run_commands(
+            HookEvent::PermissionRequest,
+            self.config.permission_request(),
+            tool_name,
+            tool_input,
+            None,
+            false,
+            None,
+            None,
+        )
+    }
+
+    // ── PreCompact hook ────────────────────────────────────────
+    #[must_use]
+    pub fn run_pre_compact(&self) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::PreCompact,
+            self.config.pre_compact(),
+            &json!({"hook_event_name": "PreCompact"}).to_string(),
+            None,
+            None,
+        )
+    }
+
+    // ── ConfigChange hook ──────────────────────────────────────
+    #[must_use]
+    pub fn run_config_change(&self, changed_file: &str) -> HookRunResult {
+        Self::run_session_commands(
+            HookEvent::ConfigChange,
+            self.config.config_change(),
+            &json!({"hook_event_name": "ConfigChange", "changed_file": changed_file}).to_string(),
+            None,
+            None,
+        )
+    }
+
+    // ── Shared runner for non-tool session events ──────────────
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    fn run_session_commands(
+        event: HookEvent,
+        commands: &[String],
+        payload: &str,
+        abort_signal: Option<&HookAbortSignal>,
+        mut reporter: Option<&mut dyn HookProgressReporter>,
+    ) -> HookRunResult {
+        if commands.is_empty() {
+            return HookRunResult::allow(Vec::new());
+        }
+
+        if abort_signal.is_some_and(HookAbortSignal::is_aborted) {
+            return HookRunResult {
+                denied: false,
+                failed: false,
+                cancelled: true,
+                messages: vec![format!(
+                    "{} hook cancelled before execution",
+                    event.as_str()
+                )],
+                permission_override: None,
+                permission_reason: None,
+                updated_input: None,
+            };
+        }
+
+        let mut result = HookRunResult::allow(Vec::new());
+
+        for command in commands {
+            if let Some(reporter) = reporter.as_deref_mut() {
+                reporter.on_event(&HookProgressEvent::Started {
+                    event,
+                    tool_name: String::new(),
+                    command: command.clone(),
+                });
+            }
+
+            let mut child = shell_command(command);
+            child.stdin(Stdio::piped());
+            child.stdout(Stdio::piped());
+            child.stderr(Stdio::piped());
+            child.env("HOOK_EVENT", event.as_str());
+
+            match child.output_with_stdin(payload.as_bytes(), abort_signal) {
+                Ok(CommandExecution::Finished(output)) => {
+                    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                    let parsed = parse_hook_output(&stdout);
+                    let primary_message = parsed.primary_message().map(ToOwned::to_owned);
+
+                    if let Some(reporter) = reporter.as_deref_mut() {
+                        reporter.on_event(&HookProgressEvent::Completed {
+                            event,
+                            tool_name: String::new(),
+                            command: command.clone(),
+                        });
+                    }
+
+                    match output.status.code() {
+                        Some(0) => {
+                            if parsed.deny {
+                                merge_parsed_hook_output(&mut result, parsed);
+                                result.denied = true;
+                                return result;
+                            }
+                            merge_parsed_hook_output(&mut result, parsed);
+                        }
+                        Some(2) if event.can_block() => {
+                            merge_parsed_hook_output(
+                                &mut result,
+                                parsed.with_fallback_message(format!(
+                                    "{} hook denied",
+                                    event.as_str()
+                                )),
+                            );
+                            result.denied = true;
+                            return result;
+                        }
+                        Some(code) => {
+                            merge_parsed_hook_output(
+                                &mut result,
+                                parsed.with_fallback_message(format_hook_failure(
+                                    command,
+                                    code,
+                                    primary_message.as_deref(),
+                                    stderr.as_str(),
+                                )),
+                            );
+                            result.failed = true;
+                            return result;
+                        }
+                        None => {
+                            merge_parsed_hook_output(
+                                &mut result,
+                                parsed.with_fallback_message(format!(
+                                    "{} hook `{command}` terminated by signal",
+                                    event.as_str()
+                                )),
+                            );
+                            result.failed = true;
+                            return result;
+                        }
+                    }
+                }
+                Ok(CommandExecution::Cancelled) => {
+                    if let Some(reporter) = reporter.as_deref_mut() {
+                        reporter.on_event(&HookProgressEvent::Cancelled {
+                            event,
+                            tool_name: String::new(),
+                            command: command.clone(),
+                        });
+                    }
+                    result.cancelled = true;
+                    result
+                        .messages
+                        .push(format!("{} hook `{command}` cancelled", event.as_str()));
+                    return result;
+                }
+                Err(error) => {
+                    merge_parsed_hook_output(
+                        &mut result,
+                        ParsedHookOutput {
+                            messages: vec![format!(
+                                "{} hook `{command}` failed to start: {error}",
+                                event.as_str()
+                            )],
+                            ..ParsedHookOutput::default()
+                        },
+                    );
+                    result.failed = true;
+                    return result;
+                }
+            }
+        }
+
+        result
     }
 
     #[allow(clippy::too_many_arguments)]

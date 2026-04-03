@@ -61,6 +61,16 @@ pub struct RuntimeHookConfig {
     pre_tool_use: Vec<String>,
     post_tool_use: Vec<String>,
     post_tool_use_failure: Vec<String>,
+    stop: Vec<String>,
+    user_prompt_submit: Vec<String>,
+    session_start: Vec<String>,
+    session_end: Vec<String>,
+    notification: Vec<String>,
+    subagent_start: Vec<String>,
+    subagent_stop: Vec<String>,
+    permission_request: Vec<String>,
+    pre_compact: Vec<String>,
+    config_change: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -458,6 +468,16 @@ impl RuntimeHookConfig {
             pre_tool_use,
             post_tool_use,
             post_tool_use_failure,
+            stop: Vec::new(),
+            user_prompt_submit: Vec::new(),
+            session_start: Vec::new(),
+            session_end: Vec::new(),
+            notification: Vec::new(),
+            subagent_start: Vec::new(),
+            subagent_stop: Vec::new(),
+            permission_request: Vec::new(),
+            pre_compact: Vec::new(),
+            config_change: Vec::new(),
         }
     }
 
@@ -485,11 +505,131 @@ impl RuntimeHookConfig {
             &mut self.post_tool_use_failure,
             other.post_tool_use_failure(),
         );
+        extend_unique(&mut self.stop, other.stop());
+        extend_unique(&mut self.user_prompt_submit, other.user_prompt_submit());
+        extend_unique(&mut self.session_start, other.session_start());
+        extend_unique(&mut self.session_end, other.session_end());
+        extend_unique(&mut self.notification, other.notification());
+        extend_unique(&mut self.subagent_start, other.subagent_start());
+        extend_unique(&mut self.subagent_stop, other.subagent_stop());
+        extend_unique(&mut self.permission_request, other.permission_request());
+        extend_unique(&mut self.pre_compact, other.pre_compact());
+        extend_unique(&mut self.config_change, other.config_change());
     }
 
     #[must_use]
     pub fn post_tool_use_failure(&self) -> &[String] {
         &self.post_tool_use_failure
+    }
+
+    #[must_use]
+    pub fn stop(&self) -> &[String] {
+        &self.stop
+    }
+
+    #[must_use]
+    pub fn user_prompt_submit(&self) -> &[String] {
+        &self.user_prompt_submit
+    }
+
+    #[must_use]
+    pub fn session_start(&self) -> &[String] {
+        &self.session_start
+    }
+
+    #[must_use]
+    pub fn session_end(&self) -> &[String] {
+        &self.session_end
+    }
+
+    #[must_use]
+    pub fn notification(&self) -> &[String] {
+        &self.notification
+    }
+
+    #[must_use]
+    pub fn subagent_start(&self) -> &[String] {
+        &self.subagent_start
+    }
+
+    #[must_use]
+    pub fn subagent_stop(&self) -> &[String] {
+        &self.subagent_stop
+    }
+
+    #[must_use]
+    pub fn permission_request(&self) -> &[String] {
+        &self.permission_request
+    }
+
+    #[must_use]
+    pub fn pre_compact(&self) -> &[String] {
+        &self.pre_compact
+    }
+
+    #[must_use]
+    pub fn config_change(&self) -> &[String] {
+        &self.config_change
+    }
+
+    #[must_use]
+    pub fn with_stop(mut self, commands: Vec<String>) -> Self {
+        self.stop = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_user_prompt_submit(mut self, commands: Vec<String>) -> Self {
+        self.user_prompt_submit = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_session_start(mut self, commands: Vec<String>) -> Self {
+        self.session_start = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_session_end(mut self, commands: Vec<String>) -> Self {
+        self.session_end = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_notification(mut self, commands: Vec<String>) -> Self {
+        self.notification = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_subagent_start(mut self, commands: Vec<String>) -> Self {
+        self.subagent_start = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_subagent_stop(mut self, commands: Vec<String>) -> Self {
+        self.subagent_stop = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_permission_request(mut self, commands: Vec<String>) -> Self {
+        self.permission_request = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_pre_compact(mut self, commands: Vec<String>) -> Self {
+        self.pre_compact = commands;
+        self
+    }
+
+    #[must_use]
+    pub fn with_config_change(mut self, commands: Vec<String>) -> Self {
+        self.config_change = commands;
+        self
     }
 }
 
@@ -632,6 +772,33 @@ fn parse_optional_hooks_config(root: &JsonValue) -> Result<RuntimeHookConfig, Co
             "merged settings.hooks",
         )?
         .unwrap_or_default(),
+        stop: optional_string_array(hooks, "Stop", "merged settings.hooks")?.unwrap_or_default(),
+        user_prompt_submit: optional_string_array(
+            hooks,
+            "UserPromptSubmit",
+            "merged settings.hooks",
+        )?
+        .unwrap_or_default(),
+        session_start: optional_string_array(hooks, "SessionStart", "merged settings.hooks")?
+            .unwrap_or_default(),
+        session_end: optional_string_array(hooks, "SessionEnd", "merged settings.hooks")?
+            .unwrap_or_default(),
+        notification: optional_string_array(hooks, "Notification", "merged settings.hooks")?
+            .unwrap_or_default(),
+        subagent_start: optional_string_array(hooks, "SubagentStart", "merged settings.hooks")?
+            .unwrap_or_default(),
+        subagent_stop: optional_string_array(hooks, "SubagentStop", "merged settings.hooks")?
+            .unwrap_or_default(),
+        permission_request: optional_string_array(
+            hooks,
+            "PermissionRequest",
+            "merged settings.hooks",
+        )?
+        .unwrap_or_default(),
+        pre_compact: optional_string_array(hooks, "PreCompact", "merged settings.hooks")?
+            .unwrap_or_default(),
+        config_change: optional_string_array(hooks, "ConfigChange", "merged settings.hooks")?
+            .unwrap_or_default(),
     })
 }
 
